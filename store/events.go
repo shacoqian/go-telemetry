@@ -148,16 +148,21 @@ func (d *DB) Query(ctx context.Context, o QueryOpt) ([]Event, error) {
 
 // AggRow 一个维度组合的统计。
 type AggRow struct {
-	Group    string  `json:"group"`
-	Count    int64   `json:"count"`
-	Median   float64 `json:"median"`
-	P10      float64 `json:"p10"`
-	P90      float64 `json:"p90"`
-	Min      float64 `json:"min"`
-	Max      float64 `json:"max"`
-	SameSign float64 `json:"sameSign"` // 同号占比：接近 1 = 系统性单向偏，接近 0.5 = 双向抖动
-	FirstSec int64   `json:"firstTs"`
-	LastSec  int64   `json:"lastTs"`
+	Group  string  `json:"group"`
+	Count  int64   `json:"count"`
+	Median float64 `json:"median"`
+	P10    float64 `json:"p10"`
+	P90    float64 `json:"p90"`
+	Min    float64 `json:"min"`
+	Max    float64 `json:"max"`
+	// NonZero 非零样本数。SameSign 只在它足够大时才有意义，务必一起看。
+	NonZero int `json:"nonZero"`
+	// SameSign 同号占比：接近 1 = 系统性单向偏，接近 0.5 = 双向抖动。
+	// 非零样本少于 minSameSignObs 时为 null —— 样本不够就不该给一个看着
+	// 像结论的数字（1 个非零样本必然"全部同号"，恒等于 1.00）。
+	SameSign *float64 `json:"sameSign"`
+	FirstSec int64    `json:"firstTs"`
+	LastSec  int64    `json:"lastTs"`
 }
 
 // Aggregate 按指定维度分组统计某个指标列。

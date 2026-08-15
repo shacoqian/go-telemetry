@@ -127,11 +127,11 @@ func TestAggregate_SameSign(t *testing.T) {
 	for _, r := range rows {
 		got[r.Group] = r
 	}
-	if s := got["systematic"].SameSign; s != 1.0 {
-		t.Errorf("单向偏差同号率应为 1.00，实际 %.2f", s)
+	if s := got["systematic"].SameSign; s == nil || *s != 1.0 {
+		t.Errorf("单向偏差同号率应为 1.00，实际 %v", s)
 	}
-	if j := got["jitter"].SameSign; j != 0.5 {
-		t.Errorf("双向抖动同号率应为 0.50，实际 %.2f", j)
+	if j := got["jitter"].SameSign; j == nil || *j != 0.5 {
+		t.Errorf("双向抖动同号率应为 0.50，实际 %v", j)
 	}
 	if c := got["systematic"].Count; c != 4 {
 		t.Errorf("样本数应为 4，实际 %d", c)
@@ -188,5 +188,57 @@ func TestExtraDims(t *testing.T) {
 	}
 	if got["a"] != 2 || got["b"] != 1 {
 		t.Errorf("按 dim5 聚合应为 a=2,b=1，实际 %v", got)
+	}
+}
+
+// 非零样本不足时不得给出同号率 —— 1 个非零样本必然"全部同号"，恒等于 1.00，
+// 那反映的是"只有一个非零样本"，不是系统性单向偏。
+//
+// 线上真实形态:某 token 13 个样本里 12 个零偏差、1 个 -142bps，旧实现给出
+// sameSign=1.00，看着像"确定性成因、能修"，实则毫无统计意义。而线上 91.5%
+// 的样本都是零偏差，几乎每个 token 都会踩到。
+func TestSameSign_RequiresEnoughNonZeroSamples(t *testing.T) {
+	db := openTmp(t)
+	ctx := context.Background()
+	mk := func(dim string, vals ...float64) {
+		evs := make([]Event, 0, len(vals))
+		for i := range vals {
+			v := vals[i]
+			evs = append(evs, Event{Kind: "k", Source: "t", Dim1: dim, Val1: &v})
+		}
+		if _, err := db.Insert(ctx, evs); err != nil {
+			t.Fatalf("insert: %v", err)
+		}
+	}
+	// 线上那个形态：大量零 + 单个大偏差
+	mk("one_outlier", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -142.02)
+	mk("two_nonzero", 0, 0, 0, -10, -12)
+	mk("three_nonzero", 0, 0, -10, -12, -11)
+
+	rows, err := db.Aggregate(ctx, QueryOpt{Kind: "k"}, "dim1", "val1")
+	if err != nil {
+		t.Fatalf("aggregate: %v", err)
+	}
+	got := map[string]AggRow{}
+	for _, r := range rows {
+		got[r.Group] = r
+	}
+
+	if r := got["one_outlier"]; r.SameSign != nil {
+		t.Errorf("1 个非零样本不应给同号率，实际 %.2f", *r.SameSign)
+	} else if r.NonZero != 1 {
+		t.Errorf("nonZero 应为 1，实际 %d", r.NonZero)
+	}
+	if r := got["two_nonzero"]; r.SameSign != nil {
+		t.Errorf("2 个非零样本仍不足（1/2 概率是巧合），不应给同号率")
+	}
+	if r := got["three_nonzero"]; r.SameSign == nil || *r.SameSign != 1.0 {
+		t.Errorf("3 个非零且同向应给出 1.00，实际 %v", r.SameSign)
+	} else if r.NonZero != 3 {
+		t.Errorf("nonZero 应为 3，实际 %d", r.NonZero)
+	}
+	// 样本量(count)与非零样本数是两回事，别混
+	if c := got["one_outlier"].Count; c != 13 {
+		t.Errorf("count 应仍是全部样本数 13，实际 %d", c)
 	}
 }
