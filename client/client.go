@@ -43,7 +43,7 @@ type Event struct {
 }
 
 type Config struct {
-	Endpoint  string        // 如 http://127.0.0.1:3014
+	Endpoint  string        // 如 http://127.0.0.1:4001
 	Source    string        // 上报方标识，如 go-bridge
 	BufSize   int           // 内存缓冲条数，默认 4096
 	BatchSize int           // 每批最多条数，默认 200

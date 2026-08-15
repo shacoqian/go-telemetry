@@ -21,7 +21,7 @@ import (
 
 func main() {
 	var (
-		listen   = flag.String("listen", ":3014", "HTTP 监听地址")
+		listen   = flag.String("listen", ":4001", "HTTP 监听地址")
 		dbPath   = flag.String("db", "data/telemetry.db", "SQLite 文件路径")
 		maxAge   = flag.Duration("max-age", 14*24*time.Hour, "数据保留时长")
 		maxRows  = flag.Int64("max-rows", 5_000_000, "总行数上限")

@@ -9,7 +9,7 @@ PID_FILE="telemetry.pid"
 #
 # 保留策略是三道闸，任一触发即删最老数据。埋点写入速率不可预测，
 # 只按天数留会在突发时把磁盘写满，而磁盘一满同机的 go-bridge/边车会跟着出问题。
-TEL_LISTEN="${TEL_LISTEN:-:3014}"
+TEL_LISTEN="${TEL_LISTEN:-:4001}"
 TEL_DB="${TEL_DB:-data/telemetry.db}"
 TEL_MAX_AGE="${TEL_MAX_AGE:-336h}"      # 14 天
 TEL_MAX_ROWS="${TEL_MAX_ROWS:-5000000}"
@@ -65,7 +65,7 @@ case "${1:-start}" in
     *)
         echo "用法: $0 {start|stop|restart|status|logs|kinds}"
         echo ""
-        echo "查询接口 (默认 :3014):"
+        echo "查询接口 (默认 :4001):"
         echo "  /health                                    行数、磁盘占用、时间跨度"
         echo "  /kinds                                     已注册埋点种类及各列含义"
         echo "  /query?kind=&chain=&dim1=&since=24h        原始事件"
