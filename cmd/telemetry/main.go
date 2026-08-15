@@ -15,8 +15,8 @@ import (
 	"syscall"
 	"time"
 
-	"go-telemetry/api"
-	"go-telemetry/store"
+	"github.com/shacoqian/go-telemetry/api"
+	"github.com/shacoqian/go-telemetry/store"
 )
 
 func main() {

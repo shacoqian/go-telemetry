@@ -90,6 +90,8 @@ cd <运行目录> && ./build.sh      # 源码在别处： SRC_DIR=/your/path ./b
 ## 接入
 
 ```go
+import "github.com/shacoqian/go-telemetry/client"
+
 tel := client.New(client.Config{Endpoint: "http://127.0.0.1:4001", Source: "go-bridge"})
 go tel.Run(ctx)
 

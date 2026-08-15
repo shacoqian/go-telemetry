@@ -1,4 +1,4 @@
-module go-telemetry
+module github.com/shacoqian/go-telemetry
 
 go 1.25.5
 

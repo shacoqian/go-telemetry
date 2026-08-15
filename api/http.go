@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"time"
 
-	"go-telemetry/store"
+	"github.com/shacoqian/go-telemetry/store"
 )
 
 type Handler struct {
