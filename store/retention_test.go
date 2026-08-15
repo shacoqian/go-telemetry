@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
 	"testing"
 	"time"
@@ -134,5 +135,58 @@ func TestAggregate_SameSign(t *testing.T) {
 	}
 	if c := got["systematic"].Count; c != 4 {
 		t.Errorf("样本数应为 4，实际 %d", c)
+	}
+}
+
+// 大整数必须走 num 列(十进制字符串)而非 val：float64 精确整数上限 2^53≈9.0e15，
+// 而 18 decimals 的一个代币就是 1e18。线上真实值 27383165756963064290213
+// 存进 REAL 会丢 353371 wei —— 埋点是拿来排查的，数字不准就失去意义。
+func TestBigIntegerPrecision(t *testing.T) {
+	db := openTmp(t)
+	ctx := context.Background()
+	const exact = "27383165756963064290213"
+
+	bad := 2.7383165756963064e22 // 同一个值经 float64
+	if _, err := db.Insert(ctx, []Event{{
+		Kind: "k", Source: "t", Dim1: "wom", Num1: exact, Val1: &bad,
+	}}); err != nil {
+		t.Fatalf("insert: %v", err)
+	}
+
+	evs, err := db.Query(ctx, QueryOpt{Kind: "k"})
+	if err != nil || len(evs) != 1 {
+		t.Fatalf("query: %v, %d 条", err, len(evs))
+	}
+	if evs[0].Num1 != exact {
+		t.Errorf("num1 应原样返回 %s，实际 %s", exact, evs[0].Num1)
+	}
+	// 反证：同一个值走 val 会丢精度，这正是不许用 val 存金额的原因
+	if got := fmt.Sprintf("%.0f", *evs[0].Val1); got == exact {
+		t.Errorf("val 竟然没丢精度？用例前提不成立")
+	}
+}
+
+// 扩展的 dim5/dim6 要能写入、过滤、聚合。
+func TestExtraDims(t *testing.T) {
+	db := openTmp(t)
+	ctx := context.Background()
+	v := 1.0
+	if _, err := db.Insert(ctx, []Event{
+		{Kind: "k", Source: "t", Dim5: "a", Dim6: "x", Val1: &v},
+		{Kind: "k", Source: "t", Dim5: "a", Dim6: "y", Val1: &v},
+		{Kind: "k", Source: "t", Dim5: "b", Dim6: "x", Val1: &v},
+	}); err != nil {
+		t.Fatalf("insert: %v", err)
+	}
+	rows, err := db.Aggregate(ctx, QueryOpt{Kind: "k"}, "dim5", "val1")
+	if err != nil {
+		t.Fatalf("aggregate by dim5: %v", err)
+	}
+	got := map[string]int64{}
+	for _, r := range rows {
+		got[r.Group] = r.Count
+	}
+	if got["a"] != 2 || got["b"] != 1 {
+		t.Errorf("按 dim5 聚合应为 a=2,b=1，实际 %v", got)
 	}
 }

@@ -16,9 +16,24 @@ import (
 
 // schema 通用事件表：与业务解耦，加新埋点不改表结构。
 //
-// 维度/指标故意用 dim1..dim4 / val1..val4 这种无语义列名，由 kind 定义各列含义
-// (通过 /kinds 自描述)。代价是查询时要记住映射，换来的是新增埋点零迁移——
-// 埋点种类会不断加，而线上改表是有风险动作。
+// 维度/指标故意用 dim/val 这种无语义列名，由 kind 定义各列含义(通过 /kinds
+// 自描述)。代价是查询时要记住映射，换来的是新增埋点零迁移——埋点种类会不断加，
+// 而线上改表是有风险动作。
+//
+// 各列的选用约定(违反会静默出错，务必遵守):
+//
+//	dim1..dim4  参与聚合的维度，已建索引。**只放低基数字段**(链名、token、
+//	            池地址、方向)。tx_hash / order_id 这类高基数字段放 tag 或 raw ——
+//	            放进来索引会膨胀到比数据本身还大，而按它分组也没有统计意义。
+//	dim5,dim6   同为维度但不建索引，留给"偶尔过滤、不常分组"的字段。
+//	val1..val4  聚合指标，REAL(float64)。**禁止存 wei 级金额**：float64 精确整数
+//	            上限是 2^53≈9.0e15，而 18 decimals 的一个代币就是 1e18，
+//	            实测 27383165756963064290213 存进去会丢 353371 wei。
+//	            比值(bps)、耗时、USD 金额这类量级安全，放心用。
+//	num1,num2   精确大整数，十进制字符串。存 wei 原值用它 —— 不能聚合，
+//	            但排查时看得到准确数字，这正是原始金额的用途。
+//	raw         完整上下文 JSON。结构复杂、字段多于上述容量、或只在个案排查时
+//	            才看的内容都放这里。
 const schema = `
 CREATE TABLE IF NOT EXISTS events (
 	id      INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -30,14 +45,20 @@ CREATE TABLE IF NOT EXISTS events (
 	dim2    TEXT    NOT NULL DEFAULT '',
 	dim3    TEXT    NOT NULL DEFAULT '',
 	dim4    TEXT    NOT NULL DEFAULT '',
-	val1    REAL,
+	dim5    TEXT    NOT NULL DEFAULT '',   -- 5/6 不建索引：留给低频过滤维度
+	dim6    TEXT    NOT NULL DEFAULT '',
+	val1    REAL,                          -- 聚合指标，浮点。禁止放 wei 级整数(见下)
 	val2    REAL,
 	val3    REAL,
 	val4    REAL,
+	num1    TEXT,                          -- 精确大整数，十进制字符串
+	num2    TEXT,
 	tag     TEXT    NOT NULL DEFAULT '',
-	raw     TEXT                        -- 完整上下文 JSON，排查时用
+	raw     TEXT                           -- 完整上下文 JSON，排查时用
 );
 
+-- 只给 dim1/dim2 建索引：埋点在 500 万行上限内，未建索引的维度全表扫也就几秒，
+-- 而每加一个索引都要付出写入变慢与库体积增大的代价。
 -- 时间窗查询(最常用)
 CREATE INDEX IF NOT EXISTS idx_kind_ts       ON events(kind, ts);
 -- 按主维度聚合(哪个 token/池在持续偏)

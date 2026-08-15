@@ -16,6 +16,11 @@ import (
 )
 
 // Event 与服务端 store.Event 对应。dim/val 的含义由 kind 定义。
+//
+// 选列约定(违反会静默出错):
+//   - Dim1..Dim4 参与聚合、已建索引，只放低基数字段；tx_hash 这类放 Tag/Raw
+//   - Val* 是 float64，**不要放 wei 级金额**(超 2^53 丢精度)，放 Num* 或 Raw
+//   - Num* 是十进制字符串，精确但不能聚合 —— 原始金额正是这个用途
 type Event struct {
 	TS     int64    `json:"ts,omitempty"`
 	Kind   string   `json:"kind"`
@@ -25,10 +30,14 @@ type Event struct {
 	Dim2   string   `json:"dim2,omitempty"`
 	Dim3   string   `json:"dim3,omitempty"`
 	Dim4   string   `json:"dim4,omitempty"`
+	Dim5   string   `json:"dim5,omitempty"`
+	Dim6   string   `json:"dim6,omitempty"`
 	Val1   *float64 `json:"val1,omitempty"`
 	Val2   *float64 `json:"val2,omitempty"`
 	Val3   *float64 `json:"val3,omitempty"`
 	Val4   *float64 `json:"val4,omitempty"`
+	Num1   string   `json:"num1,omitempty"` // 精确大整数(wei 等)，十进制字符串
+	Num2   string   `json:"num2,omitempty"`
 	Tag    string   `json:"tag,omitempty"`
 	Raw    string   `json:"raw,omitempty"`
 }
