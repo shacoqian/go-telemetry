@@ -1,0 +1,8 @@
+/telemetry
+/data/
+*.db
+*.db-wal
+*.db-shm
+*.log
+*.out
+*.pid
